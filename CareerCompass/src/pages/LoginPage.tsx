@@ -8,11 +8,21 @@ export const LoginPage: React.FC = () => {
   const { signIn } = useAssessment();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await signIn(email);
-    navigate('/assessment');
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      await signIn(email, { password, mode: 'login' });
+      navigate('/assessment');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign in failed');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -75,6 +85,11 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-5">
+                {authError && (
+                  <div className="p-3 rounded-xl bg-[#FBECE7] border border-[#EBC8BC] text-xs font-semibold text-[#9E452B]">
+                    {authError}
+                  </div>
+                )}
                 <div className="space-y-2">
                   <label htmlFor="login-email" className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#1E3A34]">
                     Email Address
@@ -113,9 +128,10 @@ export const LoginPage: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="w-full h-12 rounded-xl bg-[#C86D51] hover:bg-[#B85E45] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all duration-200 hover:shadow-md"
+                  disabled={submitting}
+                  className="w-full h-12 rounded-xl bg-[#C86D51] hover:bg-[#B85E45] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all duration-200 hover:shadow-md"
                 >
-                  <span>Sign In & Continue</span>
+                  <span>{submitting ? 'Signing In...' : 'Sign In & Continue'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>

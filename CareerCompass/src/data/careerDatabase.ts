@@ -1,6 +1,14 @@
+export type ClusterId =
+  | 'data-analytics'
+  | 'technology-software'
+  | 'design-creative'
+  | 'management-strategy'
+  | 'ai-ml';
+
 export interface CareerProfile {
   id: string;
   title: string;
+  clusterId: ClusterId;
   cluster: string;
   matchScore: number;
   salaryRange: {
@@ -32,6 +40,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
   {
     id: 'data-analyst',
     title: 'Data Analyst & Business Intelligence Lead',
+    clusterId: 'data-analytics',
     cluster: 'Data & Analytics',
     matchScore: 87,
     salaryRange: {
@@ -90,6 +99,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
   {
     id: 'fullstack-engineer',
     title: 'Full-Stack Software Engineer',
+    clusterId: 'technology-software',
     cluster: 'Technology & Software',
     matchScore: 81,
     salaryRange: {
@@ -147,6 +157,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
   {
     id: 'ux-ui-designer',
     title: 'Product Designer (UI/UX)',
+    clusterId: 'design-creative',
     cluster: 'Design & Creative',
     matchScore: 78,
     salaryRange: {
@@ -204,6 +215,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
   {
     id: 'product-manager',
     title: 'Technical Product Manager',
+    clusterId: 'management-strategy',
     cluster: 'Management & Strategy',
     matchScore: 74,
     salaryRange: {
@@ -261,6 +273,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
   {
     id: 'ai-researcher',
     title: 'AI & Machine Learning Scientist',
+    clusterId: 'ai-ml',
     cluster: 'Artificial Intelligence & ML',
     matchScore: 71,
     salaryRange: {
@@ -318,6 +331,7 @@ export const CAREER_DATABASE: CareerProfile[] = [
 ];
 
 export interface CareerCluster {
+  id: ClusterId;
   name: string;
   matchPercentage: number;
   iconName: string;
@@ -327,6 +341,7 @@ export interface CareerCluster {
 
 export const CAREER_CLUSTERS: CareerCluster[] = [
   {
+    id: 'data-analytics',
     name: 'Data & Analytics',
     matchPercentage: 87,
     iconName: 'BarChart3',
@@ -334,6 +349,7 @@ export const CAREER_CLUSTERS: CareerCluster[] = [
     topCareers: ['Data Analyst & BI Lead', 'Data Engineer', 'Quantitative Analyst']
   },
   {
+    id: 'technology-software',
     name: 'Technology & Software',
     matchPercentage: 81,
     iconName: 'Code2',
@@ -341,6 +357,7 @@ export const CAREER_CLUSTERS: CareerCluster[] = [
     topCareers: ['Full-Stack Software Engineer', 'DevOps & Cloud Architect', 'Backend Engineer']
   },
   {
+    id: 'design-creative',
     name: 'Design & Creative',
     matchPercentage: 78,
     iconName: 'Palette',
@@ -348,6 +365,7 @@ export const CAREER_CLUSTERS: CareerCluster[] = [
     topCareers: ['Product Designer (UI/UX)', 'Design Systems Engineer', 'UX Researcher']
   },
   {
+    id: 'management-strategy',
     name: 'Management & Strategy',
     matchPercentage: 74,
     iconName: 'Briefcase',
@@ -355,6 +373,7 @@ export const CAREER_CLUSTERS: CareerCluster[] = [
     topCareers: ['Technical Product Manager', 'Management Consultant', 'Operations Strategist']
   },
   {
+    id: 'ai-ml',
     name: 'Artificial Intelligence & ML',
     matchPercentage: 71,
     iconName: 'BrainCircuit',
@@ -362,3 +381,43 @@ export const CAREER_CLUSTERS: CareerCluster[] = [
     topCareers: ['AI Research Scientist', 'Machine Learning Engineer', 'NLP Specialist']
   }
 ];
+
+/**
+ * Validates that cluster IDs are unique, every career references an existing cluster ID,
+ * and every cluster has at least one assigned career.
+ */
+export function validateCareerDatabase(
+  clusters: CareerCluster[] = CAREER_CLUSTERS,
+  careers: CareerProfile[] = CAREER_DATABASE
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  const clusterIds = new Set<ClusterId>();
+  for (const cluster of clusters) {
+    if (clusterIds.has(cluster.id)) {
+      errors.push(`Duplicate cluster id: ${cluster.id}`);
+    }
+    clusterIds.add(cluster.id);
+  }
+  const assignedClusterIds = new Set<ClusterId>();
+  for (const career of careers) {
+    if (!clusterIds.has(career.clusterId)) {
+      errors.push(`Career "${career.id}" references unknown clusterId "${career.clusterId}"`);
+    } else {
+      assignedClusterIds.add(career.clusterId);
+    }
+  }
+  for (const cluster of clusters) {
+    if (!assignedClusterIds.has(cluster.id)) {
+      errors.push(`Cluster "${cluster.id}" has no assigned careers`);
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// Run once at module initialization in development so invalid cluster data fails fast without per-render cost
+if (typeof import.meta !== 'undefined' && import.meta.env?.DEV) {
+  const validation = validateCareerDatabase();
+  if (!validation.valid) {
+    console.error('[CareerDatabase] Integrity validation failed:', validation.errors);
+  }
+}

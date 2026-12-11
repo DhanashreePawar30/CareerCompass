@@ -34,9 +34,11 @@ export const RegisterPage: React.FC = () => {
   const [subjects, setSubjects] = useState('');
   const [grade, setGrade] = useState('');
   const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError(null);
 
     const personal = {
       name: name.trim(),
@@ -52,10 +54,12 @@ export const RegisterPage: React.FC = () => {
       gradePercentage: grade.trim(),
     };
 
-    // Switches to this account (keeping any progress it already has) and saves the profile
-    await signIn(personal.email, { personal, academic });
-
-    navigate('/assessment');
+    try {
+      await signIn(personal.email, { password, mode: 'register', personal, academic });
+      navigate('/assessment');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Registration failed');
+    }
   };
 
   return (
@@ -101,6 +105,11 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="pt-6 space-y-6">
+              {authError && (
+                <div className="p-3 rounded-xl bg-[#FBECE7] border border-[#EBC8BC] text-xs font-semibold text-[#9E452B]">
+                  {authError}
+                </div>
+              )}
               <section>
                 <SectionTitle icon={<User className="w-3.5 h-3.5" />} title="Personal details" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">

@@ -13,6 +13,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { AssessmentHubPage } from './pages/AssessmentHubPage';
 import { FiroBQuestionPage } from './pages/FiroBQuestionPage';
 import { CustomQuestionPage } from './pages/CustomQuestionPage';
+import { Cca30ResultsPage } from './pages/Cca30ResultsPage';
 import { ProcessingPage } from './pages/ProcessingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
@@ -49,6 +50,7 @@ export function App() {
                 <Route path="/assessment" element={<AssessmentHubPage />} />
                 <Route path="/assessment/firo-b" element={<FiroBQuestionPage />} />
                 <Route path="/assessment/custom" element={<CustomQuestionPage />} />
+                <Route path="/assessment/cca30-results/:attemptId" element={<Cca30ResultsPage />} />
                 <Route path="/assessment/complete" element={<ProcessingPage />} />
                 <Route path="/assessment/unlock" element={<UnlockProfilePage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />

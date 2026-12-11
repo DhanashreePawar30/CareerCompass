@@ -491,3 +491,221 @@ const UserProgressSchema = new Schema<IUserProgress>({
 }, { timestamps: true, minimize: false, collection: 'user_progress' });
 
 export const UserProgress = mongoose.model<IUserProgress>('UserProgress', UserProgressSchema);
+
+// ──────────────────────────────────────────
+// Phase 1 Foundation Models (Additive, Backward-Compatible)
+// Note on studentRef: Retained as String for compatibility with existing email-based
+// UserProgress until full JWT/ObjectId authentication is implemented in a security phase.
+// ──────────────────────────────────────────
+
+export interface ICustomAttemptResponseSubdoc {
+  questionId: string;
+  responseType: 'single_choice' | 'select_two' | 'most_least' | 'aptitude_mcq' | 'bipolar_4';
+  selectedOptionId?: string;
+  selectedOptionIds?: string[];
+  mostOptionId?: string;
+  leastOptionId?: string;
+  bipolarValue?: number;
+  answeredAt?: Date;
+}
+
+const CustomAttemptResponseSubSchema = new Schema<ICustomAttemptResponseSubdoc>({
+  questionId:        { type: String, required: true },
+  responseType:      { type: String, enum: ['single_choice', 'select_two', 'most_least', 'aptitude_mcq', 'bipolar_4'], required: true },
+  selectedOptionId:  { type: String, default: undefined },
+  selectedOptionIds: { type: [String], default: undefined },
+  mostOptionId:      { type: String, default: undefined },
+  leastOptionId:     { type: String, default: undefined },
+  bipolarValue:      { type: Number, min: 1, max: 4, validate: { validator: (v: number | undefined) => v === undefined || Number.isInteger(v), message: 'bipolarValue must be an integer 1..4' }, default: undefined },
+  answeredAt:        { type: Date, default: Date.now },
+}, { _id: false });
+
+const CustomDimensionScoresSubSchema = new Schema({
+  careerInterest:                    { type: Number, required: true, min: 0, max: 100 },
+  aptitude:                          { type: Number, required: true, min: 0, max: 100 },
+  workPreference:                    { type: Number, required: true, min: 0, max: 100 },
+  scoringMethod:                     { type: String, required: true, enum: ['provisional_internal_v1'] },
+  isValidatedPsychometricInstrument: { type: Boolean, required: true, default: false },
+}, { _id: false });
+
+export interface ICustomAssessmentAttempt extends Document {
+  studentRef: string;
+  assessmentVersion: string;
+  questionBankVersion: string;
+  scoringAlgorithmVersion?: string;
+  shuffleSeed?: string;
+  status: 'in_progress' | 'submitted' | 'scored';
+  profileIntake?: {
+    educationStage: string;
+    streamOrMainSubjects: string;
+    bestSubjects: [string, string];
+  } | null;
+  responses: ICustomAttemptResponseSubdoc[];
+  rawResponses: Record<string, unknown>;
+  dimensionScores: {
+    careerInterest: number;
+    aptitude: number;
+    workPreference: number;
+    scoringMethod: 'provisional_internal_v1';
+    isValidatedPsychometricInstrument: boolean;
+  } | null;
+  results?: Record<string, unknown> | null;
+  startedAt: Date;
+  submittedAt: Date | null;
+}
+
+const CustomAssessmentAttemptSchema = new Schema<ICustomAssessmentAttempt>({
+  studentRef:              { type: String, required: true, trim: true, lowercase: true, index: true },
+  assessmentVersion:       { type: String, required: true, default: 'CCA30_V2' },
+  questionBankVersion:     { type: String, required: true, default: 'CCA30_V2' },
+  scoringAlgorithmVersion: { type: String, default: null },
+  shuffleSeed:             { type: String, default: null },
+  status:                  { type: String, enum: ['in_progress', 'submitted', 'scored'], default: 'in_progress' },
+  profileIntake:           { type: Schema.Types.Mixed, default: null },
+  responses:               { type: [CustomAttemptResponseSubSchema], default: [] },
+  rawResponses:            { type: Schema.Types.Mixed, default: {} },
+  dimensionScores:         { type: CustomDimensionScoresSubSchema, default: null },
+  results:                 { type: Schema.Types.Mixed, default: null },
+  startedAt:               { type: Date, default: Date.now },
+  submittedAt:             { type: Date, default: null },
+}, { timestamps: true, minimize: false, collection: 'custom_assessment_attempts' });
+
+// Prevent multiple concurrent in-progress attempts for the same student and version
+CustomAssessmentAttemptSchema.index(
+  { studentRef: 1, assessmentVersion: 1, status: 1 },
+  { unique: true, partialFilterExpression: { status: 'in_progress' } }
+);
+
+export const CustomAssessmentAttempt = mongoose.model<ICustomAssessmentAttempt>(
+  'CustomAssessmentAttempt',
+  CustomAssessmentAttemptSchema
+);
+
+const firoBIntegerField = {
+  type: Number,
+  required: true,
+  min: 0,
+  max: 9,
+  validate: {
+    validator: Number.isInteger,
+    message: '{PATH} must be an integer between 0 and 9',
+  },
+};
+
+export interface IFiroBAuthorizedAssessment extends Document {
+  studentRef: string;
+  assessmentSource: 'synthetic_test' | 'authorized_external' | 'authorized_licensed';
+  authorizationRef?: string;
+  eI: number;
+  wI: number;
+  eC: number;
+  wC: number;
+  eA: number;
+  wA: number;
+  status: 'validated' | 'matched' | 'blocked';
+  completedAt: Date;
+}
+
+const FiroBAuthorizedAssessmentSchema = new Schema<IFiroBAuthorizedAssessment>({
+  studentRef:       { type: String, required: true, trim: true, lowercase: true, index: true },
+  assessmentSource: { type: String, enum: ['synthetic_test', 'authorized_external', 'authorized_licensed'], required: true },
+  authorizationRef: { type: String, default: null },
+  eI: firoBIntegerField,
+  wI: firoBIntegerField,
+  eC: firoBIntegerField,
+  wC: firoBIntegerField,
+  eA: firoBIntegerField,
+  wA: firoBIntegerField,
+  status:      { type: String, enum: ['validated', 'matched', 'blocked'], default: 'validated' },
+  completedAt: { type: Date, default: Date.now },
+}, { timestamps: true, collection: 'firob_authorized_assessments' });
+
+export const FiroBAuthorizedAssessment = mongoose.model<IFiroBAuthorizedAssessment>(
+  'FiroBAuthorizedAssessment',
+  FiroBAuthorizedAssessmentSchema
+);
+
+const FiroBDerivedMetricsSubSchema = new Schema({
+  TI: { type: Number, required: true, min: 0, max: 18 },
+  TC: { type: Number, required: true, min: 0, max: 18 },
+  TA: { type: Number, required: true, min: 0, max: 18 },
+  TE: { type: Number, required: true, min: 0, max: 27 },
+  TW: { type: Number, required: true, min: 0, max: 27 },
+  ON: { type: Number, required: true, min: 0, max: 54 },
+  signed_gaps: {
+    Inclusion: { type: Number, required: true, min: -9, max: 9 },
+    Control:   { type: Number, required: true, min: -9, max: 9 },
+    Affection: { type: Number, required: true, min: -9, max: 9 },
+  },
+  absolute_gap_index: { type: Number, required: true, min: 0, max: 27 },
+}, { _id: false });
+
+export interface IFiroBRuleMatch extends Document {
+  assessmentId: mongoose.Types.ObjectId;
+  studentRef: string;
+  derivedMetrics: Record<string, unknown>;
+  matchedRuleIds: string[];
+  permittedRuleIds: string[];
+  matcherVersion: string;
+  releaseStatus: 'DEVELOPMENT_TEST' | 'SYNTHETIC_PROTOTYPE' | 'PARTICIPANT_RELEASE';
+  executedAt: Date;
+}
+
+const FiroBRuleMatchSchema = new Schema<IFiroBRuleMatch>({
+  assessmentId:     { type: Schema.Types.ObjectId, ref: 'FiroBAuthorizedAssessment', required: true, index: true },
+  studentRef:       { type: String, required: true, trim: true, lowercase: true, index: true },
+  derivedMetrics:   { type: FiroBDerivedMetricsSubSchema, required: true },
+  matchedRuleIds:   { type: [String], required: true },
+  permittedRuleIds: { type: [String], required: true },
+  matcherVersion:   { type: String, required: true, default: '2.1.0' },
+  releaseStatus:    { type: String, enum: ['DEVELOPMENT_TEST', 'SYNTHETIC_PROTOTYPE', 'PARTICIPANT_RELEASE'], required: true },
+  executedAt:       { type: Date, default: Date.now },
+}, { timestamps: true, collection: 'firob_rule_matches' });
+
+// Prevent duplicate rule-match records for the same assessment and matcher version
+FiroBRuleMatchSchema.index({ assessmentId: 1, matcherVersion: 1 }, { unique: true });
+
+export const FiroBRuleMatch = mongoose.model<IFiroBRuleMatch>('FiroBRuleMatch', FiroBRuleMatchSchema);
+
+const FiroBScoreSnapshotSubSchema = new Schema({
+  eI: firoBIntegerField,
+  wI: firoBIntegerField,
+  eC: firoBIntegerField,
+  wC: firoBIntegerField,
+  eA: firoBIntegerField,
+  wA: firoBIntegerField,
+}, { _id: false });
+
+export interface IFiroBReport extends Document {
+  studentRef: string;
+  ruleMatchId?: mongoose.Types.ObjectId;
+  revision: number;
+  reportSchemaVersion: string;
+  scoreSnapshot: Record<string, number>;
+  ruleMatchSnapshot: Record<string, unknown>;
+  generatedContent: Record<string, unknown>;
+  validationStatus: 'valid' | 'invalid' | 'fallback';
+  releaseStatus: 'DEVELOPMENT_TEST' | 'SYNTHETIC_PROTOTYPE' | 'PARTICIPANT_RELEASE';
+  storageRef?: string;
+}
+
+const FiroBReportSchema = new Schema<IFiroBReport>({
+  studentRef:          { type: String, required: true, trim: true, lowercase: true, index: true },
+  ruleMatchId:         { type: Schema.Types.ObjectId, ref: 'FiroBRuleMatch', default: null },
+  revision:            { type: Number, required: true, default: 1, min: 1 },
+  reportSchemaVersion: { type: String, required: true, default: '2.1.0' },
+  scoreSnapshot:       { type: FiroBScoreSnapshotSubSchema, required: true },
+  ruleMatchSnapshot:   { type: Schema.Types.Mixed, required: true },
+  generatedContent:    { type: Schema.Types.Mixed, required: true },
+  validationStatus:    { type: String, enum: ['valid', 'invalid', 'fallback'], required: true },
+  releaseStatus:       { type: String, enum: ['DEVELOPMENT_TEST', 'SYNTHETIC_PROTOTYPE', 'PARTICIPANT_RELEASE'], required: true },
+  storageRef:          { type: String, default: null },
+}, { timestamps: true, collection: 'firob_reports' });
+
+// Prevent accidental duplicate reports for the same match while allowing explicit revisions
+FiroBReportSchema.index(
+  { studentRef: 1, ruleMatchId: 1, revision: 1 },
+  { unique: true, partialFilterExpression: { ruleMatchId: { $ne: null } } }
+);
+
+export const FiroBReport = mongoose.model<IFiroBReport>('FiroBReport', FiroBReportSchema);

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import { CUSTOM_QUESTIONS } from '../data/customQuestions';
 import { CAREER_DATABASE, CAREER_CLUSTERS } from '../data/careerDatabase';
 import type { CareerProfile, CareerCluster } from '../data/careerDatabase';
@@ -7,6 +7,7 @@ import { fetchFiroBSynthesis } from '../services/aiService';
 import type { FiroBSynthesisResult } from '../services/aiService';
 import { fetchProgress, saveProgress } from '../services/progressService';
 import type { ProgressSnapshot } from '../services/progressService';
+import { clearAuthToken, loginUser, registerUser } from '../services/authService';
 import { calculateFiroBScores } from '../data/firoBScoring';
 import type { FiroBScores } from '../data/firoBScoring';
 
@@ -68,8 +69,16 @@ interface AssessmentContextType {
   completeCustom: () => void;
   /** Clears answers for a retake; keeps the signed-in user's profile. */
   resetAssessment: () => void;
-  /** Switches to the given account, restoring its saved progress from MongoDB (or starting fresh). */
-  signIn: (email: string, profile?: { personal?: Partial<PersonalDetails>; academic?: Partial<AcademicDetails> }) => Promise<void>;
+  /** Switches to the given account, authenticating via JWT when password is provided. */
+  signIn: (
+    email: string,
+    options?: {
+      password?: string;
+      mode?: 'login' | 'register';
+      personal?: Partial<PersonalDetails>;
+      academic?: Partial<AcademicDetails>;
+    }
+  ) => Promise<void>;
   /** Signs out; the account's progress stays saved and is restored on the next sign-in. */
   logout: () => void;
   getCareerById: (id: string) => CareerProfile | undefined;
@@ -181,13 +190,13 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const saved = localStorage.getItem('cc_firob_ai_insight_normalized_v1');
     const parsed: FiroBSynthesisResult | null = saved ? JSON.parse(saved) : null;
     // Only real AI output is cached; drop stale fallbacks so the AI is retried
-    return parsed?.source === 'openai' ? parsed : null;
+    return parsed?.source === 'gemini' ? parsed : null;
   });
 
   const [isLoadingAi, setIsLoadingAi] = useState<boolean>(false);
 
   useEffect(() => {
-    if (firoBAiInsight?.source === 'openai') {
+    if (firoBAiInsight?.source === 'gemini') {
       localStorage.setItem('cc_firob_ai_insight_normalized_v1', JSON.stringify(firoBAiInsight));
     } else {
       localStorage.removeItem('cc_firob_ai_insight_normalized_v1');
@@ -246,17 +255,20 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const rankedCareers: CareerProfile[] = CAREER_DATABASE.map(career => {
     let score = 70; // baseline
 
-    if (career.cluster === 'Data & Analytics') {
+    if (career.clusterId === 'data-analytics') {
       score += (customTraitScores.Analytical * 2.5) + (customTraitScores.Technical * 1.5);
       if (firoBScores.WC > firoBScores.EC) score += 4;
-    } else if (career.cluster === 'Software & Cloud Engineering') {
+    } else if (career.clusterId === 'technology-software') {
       score += (customTraitScores.Technical * 2.5) + (customTraitScores.Analytical * 1.5);
       if (firoBScores.EC > 20) score += 3;
-    } else if (career.cluster === 'Product & Strategic Management') {
+    } else if (career.clusterId === 'management-strategy') {
       score += (customTraitScores.Leadership * 2.5) + (customTraitScores.People * 1.5);
       if (firoBScores.EI > 20) score += 5;
-    } else if (career.cluster === 'Design & Creative Technology') {
+    } else if (career.clusterId === 'design-creative') {
       score += (customTraitScores.Creative * 3) + (customTraitScores.People * 1);
+    } else if (career.clusterId === 'ai-ml') {
+      score += (customTraitScores.Analytical * 2) + (customTraitScores.Technical * 2);
+      if (firoBScores.WC > 20) score += 2;
     }
 
     // Boost based on matched skills from real user input
@@ -273,7 +285,7 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Dynamic Clusters match percentage
   const rankedClusters = CAREER_CLUSTERS.map(cluster => {
-    const clusterCareers = rankedCareers.filter(c => c.cluster === cluster.name);
+    const clusterCareers = rankedCareers.filter(c => c.clusterId === cluster.id);
     const avgScore = clusterCareers.length > 0
       ? Math.round(clusterCareers.reduce((acc, c) => acc + c.matchScore, 0) / clusterCareers.length)
       : 80;
@@ -328,7 +340,7 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       firoBScoreVersion: 'normalized-v1',
       isFiroBComplete,
       isCustomComplete,
-      firoBAiInsight: firoBAiInsight?.source === 'openai' ? firoBAiInsight : null,
+      firoBAiInsight: firoBAiInsight?.source === 'gemini' ? firoBAiInsight : null,
       clientSavedAt: Date.now()
     };
 
@@ -382,9 +394,9 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setCustomAnswers(prev => ({ ...prev, [questionId]: optionId }));
   };
 
-  const completeFiroB = () => {
+  const completeFiroB = useCallback(() => {
     setIsFiroBComplete(true);
-  };
+  }, []);
 
   const completeCustom = () => {
     setIsCustomComplete(true);
@@ -398,7 +410,7 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setIsFiroBComplete(Boolean(snapshot.isFiroBComplete));
     setIsCustomComplete(Boolean(snapshot.isCustomComplete));
     setFiroBAiInsight(
-      snapshot.firoBScoreVersion === 'normalized-v1' && snapshot.firoBAiInsight?.source === 'openai'
+      snapshot.firoBScoreVersion === 'normalized-v1' && snapshot.firoBAiInsight?.source === 'gemini'
         ? snapshot.firoBAiInsight
         : null
     );
@@ -412,12 +424,20 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setFiroBAiInsight(null);
   };
 
-  const signIn: AssessmentContextType['signIn'] = async (email, profile) => {
+  const signIn: AssessmentContextType['signIn'] = async (email, options) => {
     // Save the previous account's last changes before switching
     flushPendingSave();
 
     const trimmedEmail = email.trim();
     const key = trimmedEmail.toLowerCase();
+
+    if (options?.password) {
+      if (options.mode === 'register') {
+        await registerUser(trimmedEmail, options.password);
+      } else {
+        await loginUser(trimmedEmail, options.password);
+      }
+    }
 
     let saved: AccountSnapshot | null | undefined;
     try {
@@ -435,13 +455,13 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       academic: { ...emptyAcademic, ...legacy?.academic }
     };
 
-    const personal = { ...emptyPersonal, ...base.personal, ...profile?.personal, email: trimmedEmail };
+    const personal = { ...emptyPersonal, ...base.personal, ...options?.personal, email: trimmedEmail };
     if (!personal.name) personal.name = nameFromEmail(trimmedEmail);
 
     loadSnapshot({
       ...base,
       personal,
-      academic: { ...emptyAcademic, ...base.academic, ...profile?.academic }
+      academic: { ...emptyAcademic, ...base.academic, ...options?.academic }
     });
     setIsSyncReady(true);
     localStorage.setItem('cc_signed_in', 'true');
@@ -449,6 +469,7 @@ export const AssessmentProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const logout = () => {
     flushPendingSave();
+    clearAuthToken();
     loadSnapshot(emptySnapshot);
     localStorage.removeItem('cc_signed_in');
     localStorage.removeItem('cc_saved_at');

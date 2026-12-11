@@ -4,6 +4,10 @@ node_modules
 dist
 .env
 .env.local
+__pycache__/
+*.pyc
+test-results/
+playwright-report/
 
 # Assessment response exports (contain personal data)
 *.xlsx

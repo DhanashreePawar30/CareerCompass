@@ -12,7 +12,6 @@ import {
 import {
   ArrowRight,
   HeartHandshake,
-  LockKeyhole,
   Sparkles,
   Users,
   SlidersHorizontal,
@@ -23,6 +22,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAssessment } from '../context/AssessmentContext';
+import { fetchLatestCca30Attempt, type Cca30AttemptRecord } from '../services/cca30Service';
 
 export const DashboardPage: React.FC = () => {
   const {
@@ -35,6 +35,14 @@ export const DashboardPage: React.FC = () => {
     isLoadingAi,
     generateFiroBAiInsight
   } = useAssessment();
+
+  const [latestCca30, setLatestCca30] = React.useState<Cca30AttemptRecord | null>(null);
+
+  React.useEffect(() => {
+    fetchLatestCca30Attempt()
+      .then((res) => setLatestCca30(res?.attempt ?? null))
+      .catch(() => {});
+  }, [personalDetails.email]);
 
   React.useEffect(() => {
     if (isFiroBComplete && !firoBAiInsight && !isLoadingAi) {
@@ -486,25 +494,40 @@ const summary = (() => {
           <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="space-y-2 max-w-2xl">
               <span className="inline-flex items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-[0.12em] text-[#C86D51]">
-                <LockKeyhole className="w-3.5 h-3.5" />
-                Career Matching
+                <Sparkles className="w-3.5 h-3.5" />
+                Career Matching (CCA30 v2)
               </span>
 
               <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-white">
-                Unlock your Top 5 Career Matches
+                {latestCca30?.status === 'scored'
+                  ? 'Your CCA30 v2 Career Exploration Results Are Ready'
+                  : 'Explore Careers with CCA30 v2'}
               </h2>
 
               <p className="text-xs sm:text-sm text-[#A2B5AF] leading-relaxed">
-                To unlock Top 5 careers, attempt the CCA 30 test.
+                {latestCca30?.status === 'scored'
+                  ? 'View your RIASEC interests, 11 career field clusters, reasoning profile, and explainable career paths.'
+                  : 'Complete the 30-question CCA30 v2 assessment to unlock explainable career exploration recommendations.'}
               </p>
             </div>
 
-            <div className="shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#142824] border border-[#2C524A]">
-              <span className="w-2 h-2 rounded-full bg-[#C86D51]" />
-              <span className="text-xs font-semibold text-[#C8D3CF]">
-                CCA 30 · Coming Soon
-              </span>
-            </div>
+            {latestCca30?.status === 'scored' ? (
+              <Link
+                to={`/assessment/cca30-results/${latestCca30._id}`}
+                className="shrink-0 btn-terracotta px-5 py-3 rounded-xl text-xs font-semibold flex items-center gap-2"
+              >
+                <span>View CCA30 Results</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <Link
+                to="/assessment/custom"
+                className="shrink-0 btn-terracotta px-5 py-3 rounded-xl text-xs font-semibold flex items-center gap-2"
+              >
+                <span>{latestCca30 ? 'Resume CCA30 v2' : 'Start CCA30 v2'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
           </div>
         </section>
       </div>

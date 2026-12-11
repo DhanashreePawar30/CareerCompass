@@ -1,3 +1,5 @@
+import { getAuthToken } from './authService';
+
 export interface FiroBInterpretation {
   overallProfile: string;
   interpersonalStyle: string;
@@ -56,8 +58,8 @@ export interface FiroBSynthesisResult {
   workEnvironmentFit: WorkEnvironmentFit;
   careerGuidance: CareerGuidance;
   actionableSuggestions: string[];
-  /** 'openai' = real AI output; anything else is a deterministic fallback. */
-  source?: 'openai' | 'fallback' | 'client-fallback';
+  /** 'gemini' = real AI output; anything else is a deterministic fallback. */
+  source?: 'gemini' | 'fallback' | 'client-fallback';
   fallbackReason?: string;
 }
 
@@ -184,14 +186,15 @@ function generateClientFallback(payload: FiroBSynthesisRequestPayload): FiroBSyn
  */
 export async function fetchFiroBSynthesis(
   payload: FiroBSynthesisRequestPayload,
-  userEmail?: string
+  _userEmail?: string
 ): Promise<FiroBSynthesisResult> {
   try {
+    const token = getAuthToken();
     const response = await fetch('/api/ai/firob-synthesis', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(userEmail ? { 'X-User-Email': userEmail } : {})
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       body: JSON.stringify(payload)
     });
@@ -202,7 +205,7 @@ export async function fetchFiroBSynthesis(
     }
 
     const data = (await response.json()) as FiroBSynthesisResult;
-    if (data.source !== 'openai') {
+    if (data.source !== 'gemini') {
       console.warn(`[AI Service Client] Backend served fallback synthesis (${data.fallbackReason ?? 'unknown reason'}).`);
     }
     return data;

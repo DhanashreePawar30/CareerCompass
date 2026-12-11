@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { HeartHandshake, BrainCircuit, CheckCircle2, ArrowRight, RotateCcw, LockKeyhole } from 'lucide-react';
+import { HeartHandshake, BrainCircuit, CheckCircle2, ArrowRight, RotateCcw } from 'lucide-react';
 import { useAssessment } from '../context/AssessmentContext';
 import { FIRO_B_QUESTIONS } from '../data/firoBQuestions';
+import { fetchLatestCca30Attempt, type Cca30AttemptRecord } from '../services/cca30Service';
 
 export const AssessmentHubPage: React.FC = () => {
   const navigate = useNavigate();
-  const { firoBAnswers, isFiroBComplete, resetAssessment } = useAssessment();
+  const { personalDetails, firoBAnswers, isFiroBComplete, isCustomComplete, resetAssessment } = useAssessment();
+  const [latestCca30, setLatestCca30] = useState<Cca30AttemptRecord | null>(null);
+
+  useEffect(() => {
+    fetchLatestCca30Attempt()
+      .then((res) => setLatestCca30(res?.attempt ?? null))
+      .catch(() => {});
+  }, [personalDetails.email, isCustomComplete]);
   const firoBCount = Object.keys(firoBAnswers).length;
   const progress = (firoBCount / FIRO_B_QUESTIONS.length) * 100;
 
@@ -100,42 +108,69 @@ export const AssessmentHubPage: React.FC = () => {
           </Link>
         </div>
 
-        {/* CCA 30 locked / coming soon */}
-        <div className="editorial-card p-7 sm:p-8 flex flex-col relative overflow-hidden bg-[#F4F2EA] border border-[#E5E2D9]">
+        {/* CCA 30 v2 Active Assessment */}
+        <div className={`editorial-card p-7 sm:p-8 flex flex-col relative overflow-hidden transition-all border-2 ${
+          latestCca30?.status === 'scored'
+            ? 'border-[#C86D51]/45 bg-[#FBF9F5]'
+            : 'border-[#1E3A34]/15 bg-white shadow-md'
+        }`}>
           <div className="absolute top-4 right-4 badge-forest px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5">
-            <LockKeyhole className="w-3 h-3" /> Coming Soon
+            {latestCca30?.status === 'scored' ? (
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            ) : (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#C86D51]" />
+            )}
+            {latestCca30?.status === 'scored' ? 'Completed' : 'Active'}
           </div>
 
           <div className="space-y-5 flex-1">
-            <div className="w-12 h-12 rounded-xl bg-[#D9E5E1] text-[#1E3A34] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-[#1E3A34] text-[#F9F8F3] flex items-center justify-center shadow-sm">
               <BrainCircuit className="w-6 h-6 text-[#C86D51]" />
             </div>
 
             <div>
               <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[#C86D51]">
-                CareerCompass Custom Assessment
+                CareerCompass Custom Assessment (v2)
               </span>
               <h3 className="font-editorial text-[1.65rem] sm:text-[1.8rem] font-bold text-[#1E3A34] mt-1 leading-tight">
                 CCA 30
               </h3>
-              <p className="text-xs text-[#5A6E68] font-semibold mt-1">30 questions · in development</p>
+              <p className="text-xs text-[#5A6E68] font-semibold mt-1">30 questions · about 15–20 minutes</p>
             </div>
 
             <p className="text-[#5A6E68] text-[13px] leading-relaxed">
-              Our custom assessment is currently under development and will add additional aptitude, interests, and role-fit inputs.
+              Explore your <strong>RIASEC activity interests</strong>, <strong>11 career field clusters</strong>, <strong>reasoning skills</strong>, and <strong>work preferences</strong>.
             </p>
 
-            <div className="p-3.5 rounded-xl bg-white/75 border border-[#E5E2D9]">
-              <p className="text-[11px] font-semibold text-[#1E3A34] leading-relaxed">
-                CCA 30 will unlock deeper career matching when it becomes available.
-              </p>
+            <div className="pt-1">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-[#5A6E68] mb-2">Sections covered</p>
+              <div className="flex flex-wrap gap-2">
+                {['RIASEC Interests', '11 Career Fields', 'Reasoning', 'Work Values'].map(item => (
+                  <span key={item} className="px-2.5 py-1.5 rounded-lg bg-[#F9F8F3] border border-[#E5E2D9] text-[11px] font-semibold text-[#1E3A34]">
+                    {item}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
-          <button disabled className="w-full mt-6 py-3.5 rounded-xl font-semibold text-[13px] bg-[#DCD9CF] text-[#7A817C] cursor-not-allowed flex items-center justify-center gap-2">
-            <LockKeyhole className="w-3.5 h-3.5" />
-            Coming Soon
-          </button>
+          {latestCca30?.status === 'scored' ? (
+            <Link
+              to={`/assessment/cca30-results/${latestCca30._id}`}
+              className="w-full mt-6 py-3.5 rounded-xl font-semibold text-[13px] btn-terracotta shadow-sm flex items-center justify-center gap-2"
+            >
+              <span>View CCA30 Results</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          ) : (
+            <Link
+              to="/assessment/custom"
+              className="w-full mt-6 py-3.5 rounded-xl font-semibold text-[13px] btn-terracotta shadow-sm hover:shadow-md flex items-center justify-center gap-2"
+            >
+              <span>{latestCca30 ? 'Resume CCA30 Assessment' : 'Start CCA30 Assessment'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       </div>
 

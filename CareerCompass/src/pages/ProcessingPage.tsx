@@ -9,24 +9,24 @@ import {
 } from 'lucide-react';
 import { useAssessment } from '../context/AssessmentContext';
 
+const PROCESSING_STEPS = [
+  'FIRO-B responses recorded',
+  'Inclusion, Control & Affection scores calculated',
+  'Interpersonal profile prepared',
+];
+
 export const ProcessingPage: React.FC = () => {
   const navigate = useNavigate();
   const { personalDetails, completeFiroB } = useAssessment();
   const [stepIndex, setStepIndex] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
 
-  const checklist = [
-    'FIRO-B responses recorded',
-    'Inclusion, Control & Affection scores calculated',
-    'Interpersonal profile prepared',
-  ];
-
   useEffect(() => {
     completeFiroB();
 
     const interval = setInterval(() => {
       setStepIndex(prev => {
-        if (prev < checklist.length - 1) return prev + 1;
+        if (prev < PROCESSING_STEPS.length - 1) return prev + 1;
         clearInterval(interval);
         setIsComplete(true);
         return prev;
@@ -34,7 +34,7 @@ export const ProcessingPage: React.FC = () => {
     }, 550);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [completeFiroB]);
 
   const firstName = personalDetails.name?.split(' ')[0];
 
@@ -125,7 +125,7 @@ export const ProcessingPage: React.FC = () => {
           <div className="h-1.5 bg-[#E8E5DB] rounded-full overflow-hidden">
             <div
               className="h-full bg-[#C86D51] rounded-full transition-all duration-500"
-              style={{ width: isComplete ? '100%' : `${((stepIndex + 1) / checklist.length) * 100}%` }}
+              style={{ width: isComplete ? '100%' : `${((stepIndex + 1) / PROCESSING_STEPS.length) * 100}%` }}
             />
           </div>
         </div>
@@ -142,7 +142,7 @@ export const ProcessingPage: React.FC = () => {
           </div>
 
           <div className="grid gap-2.5">
-            {checklist.map((item, idx) => {
+            {PROCESSING_STEPS.map((item, idx) => {
               const done = isComplete || idx < stepIndex;
               const current = !isComplete && idx === stepIndex;
 

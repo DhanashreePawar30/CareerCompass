@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { UserProgress } from '../models/index.js';
+import { AuthenticatedRequest, requireAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
@@ -30,12 +31,16 @@ router.use((_req: Request, res: Response, next: NextFunction) => {
 });
 
 // ──────────────────────────────────────────
-// GET /api/users/:email/progress — Load a user's saved progress
+// GET /api/users/:email/progress — Load authenticated user's saved progress
 // ──────────────────────────────────────────
-router.get('/:email/progress', async (req: Request, res: Response): Promise<void> => {
+router.get('/:email/progress', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const email = EmailParamSchema.safeParse(req.params.email);
   if (!email.success) {
     res.status(400).json({ error: 'Invalid email' });
+    return;
+  }
+  if (req.authUser!.email !== email.data) {
+    res.status(403).json({ error: 'Access denied' });
     return;
   }
   try {
@@ -52,20 +57,24 @@ router.get('/:email/progress', async (req: Request, res: Response): Promise<void
 });
 
 // ──────────────────────────────────────────
-// PUT /api/users/:email/progress — Create or replace a user's saved progress
+// PUT /api/users/:email/progress — Create or replace authenticated user's saved progress
 // ──────────────────────────────────────────
-router.put('/:email/progress', async (req: Request, res: Response): Promise<void> => {
+router.put('/:email/progress', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const email = EmailParamSchema.safeParse(req.params.email);
   const body = ProgressBodySchema.safeParse(req.body);
   if (!email.success || !body.success) {
     res.status(400).json({ error: 'Invalid progress payload' });
     return;
   }
+  if (req.authUser!.email !== email.data) {
+    res.status(403).json({ error: 'Access denied' });
+    return;
+  }
   try {
     const progress = await UserProgress.findOneAndUpdate(
       { email: email.data },
       { $set: { ...body.data, email: email.data } },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, returnDocument: 'after', runValidators: true }
     ).lean();
     res.json(progress);
   } catch (error) {
