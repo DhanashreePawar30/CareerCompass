@@ -1,8 +1,9 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface MetricCounterProps {
   end: number;
@@ -17,42 +18,50 @@ export const MetricCounter: React.FC<MetricCounterProps> = ({
   end,
   suffix = '',
   prefix = '',
-  duration = 2,
+  duration = 1.6,
   decimals = 0,
   className = '',
 }) => {
   const countRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    const el = countRef.current;
-    if (!el) return;
+  useGSAP(
+    () => {
+      const el = countRef.current;
+      if (!el) return;
 
-    const counter = { val: 0 };
+      const formatVal = (v: number) =>
+        `${prefix}${decimals > 0 ? v.toFixed(decimals) : Math.round(v)}${suffix}`;
 
-    const anim = gsap.to(counter, {
-      val: end,
-      duration,
-      ease: 'power2.out',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 92%',
-        toggleActions: 'play none none none',
-      },
-      onUpdate: () => {
-        if (el) {
-          el.innerText = `${prefix}${decimals > 0 ? counter.val.toFixed(decimals) : Math.round(counter.val)}${suffix}`;
-        }
-      },
-    });
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.innerText = formatVal(end);
+        return;
+      }
 
-    return () => {
-      anim.kill();
-    };
-  }, [end, suffix, prefix, duration, decimals]);
+      const counter = { val: 0 };
+      gsap.to(counter, {
+        val: end,
+        duration,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: el,
+          start: 'top 92%',
+          once: true,
+        },
+        onUpdate: () => {
+          if (el) {
+            el.innerText = formatVal(counter.val);
+          }
+        },
+      });
+    },
+    { scope: countRef, dependencies: [end, suffix, prefix, duration, decimals] }
+  );
 
   return (
     <span ref={countRef} className={className}>
-      {prefix}0{suffix}
+      {prefix}
+      {end}
+      {suffix}
     </span>
   );
 };

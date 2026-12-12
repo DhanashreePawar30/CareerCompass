@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,8 +16,27 @@ import { useAssessmentKeyboard } from '../hooks/useAssessmentKeyboard';
 
 export const FiroBQuestionPage: React.FC = () => {
   const navigate = useNavigate();
+  const stageRef = useRef<HTMLDivElement>(null);
   const { firoBAnswers, setFiroBAnswer, completeFiroB } = useAssessment();
   const [currentIndex, setCurrentIndex] = useState(0);
+
+  useGSAP(
+    () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.fromTo(
+        '.firob-question-card',
+        { y: 10, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.25,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+    },
+    { scope: stageRef, dependencies: [currentIndex] }
+  );
 
   const question = FIRO_B_QUESTIONS[currentIndex];
   const selectedValue = firoBAnswers[question.id] || null;
@@ -61,7 +82,7 @@ export const FiroBQuestionPage: React.FC = () => {
   });
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#F9F8F3]">
+    <div ref={stageRef} className="min-h-[calc(100vh-64px)] bg-[#F9F8F3]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
 
         {/* Compact assessment header */}
@@ -111,7 +132,7 @@ export const FiroBQuestionPage: React.FC = () => {
         </header>
 
         {/* Compact question + 2×3 response grid */}
-        <main className="editorial-card bg-white border border-[#E5E2D9] shadow-sm overflow-hidden">
+        <main className="firob-question-card editorial-card bg-white border border-[#E5E2D9] shadow-sm overflow-hidden">
           <div className="px-5 py-6 sm:px-9 sm:py-7">
             <div className="max-w-3xl mx-auto">
 

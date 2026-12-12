@@ -36,9 +36,9 @@ export const HowItWorksPage: React.FC = () => {
     },
     {
       step: '03',
-      title: 'CareerCompass Custom Test',
+      title: 'CCA30 Career Assessment',
       icon: BrainCircuit,
-      subtitle: '30 Aptitude & Scenario Questions',
+      subtitle: '30 Career Interest, Cluster & Reasoning Questions',
       route: '/assessment/custom',
       description: 'Tests your quantitative aptitude, logical reasoning, problem-solving instincts, and real-world work environment preferences.',
       details: [

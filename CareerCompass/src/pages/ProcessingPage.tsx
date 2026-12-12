@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Loader2,
   ArrowRight,
   HeartHandshake,
-  LockKeyhole,
+  ShieldAlert,
 } from 'lucide-react';
+import gsap from 'gsap';
 import { useAssessment } from '../context/AssessmentContext';
 
 const PROCESSING_STEPS = [
@@ -20,76 +21,48 @@ export const ProcessingPage: React.FC = () => {
   const { personalDetails, completeFiroB } = useAssessment();
   const [stepIndex, setStepIndex] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     completeFiroB();
 
     const interval = setInterval(() => {
-      setStepIndex(prev => {
+      setStepIndex((prev) => {
         if (prev < PROCESSING_STEPS.length - 1) return prev + 1;
         clearInterval(interval);
         setIsComplete(true);
         return prev;
       });
-    }, 550);
+    }, 450);
 
     return () => clearInterval(interval);
   }, [completeFiroB]);
 
+  useEffect(() => {
+    if (!isComplete || !containerRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.proc-reveal', {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.08,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, containerRef);
+    return () => ctx.revert();
+  }, [isComplete]);
+
   const firstName = personalDetails.name?.split(' ')[0];
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-[#F9F8F3]" style={{ zoom: 0.85 }}>
+    <div ref={containerRef} className="min-h-[calc(100vh-64px)] bg-[#F9F8F3]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto relative">
-          {(
-            <>
-              <div className="pointer-events-none absolute inset-x-0 top-[-18px] h-28 overflow-hidden" aria-hidden="true">
-                <span className="confetti confetti-1" />
-                <span className="confetti confetti-2" />
-                <span className="confetti confetti-3" />
-                <span className="confetti confetti-4" />
-                <span className="confetti confetti-5" />
-                <span className="confetti confetti-6" />
-                <span className="confetti confetti-7" />
-                <span className="confetti confetti-8" />
-              </div>
-
-              <style>{`
-                @keyframes ccConfettiDrop {
-                  0% { transform: translateY(-22px) rotate(0deg); opacity: 0; }
-                  12% { opacity: 1; }
-                  100% { transform: translateY(82px) rotate(240deg); opacity: 0; }
-                }
-                .confetti {
-                  position: absolute;
-                  top: 0;
-                  width: 6px;
-                  height: 11px;
-                  border-radius: 2px;
-                  animation: ccConfettiDrop 1.8s ease-out 1 forwards;
-                }
-                .confetti-1 { left: 18%; background: #C86D51; animation-delay: .05s; }
-                .confetti-2 { left: 28%; background: #1E3A34; animation-delay: .28s; }
-                .confetti-3 { left: 39%; background: #D9A18D; animation-delay: .12s; }
-                .confetti-4 { left: 49%; background: #C86D51; animation-delay: .42s; }
-                .confetti-5 { left: 59%; background: #1E3A34; animation-delay: .2s; }
-                .confetti-6 { left: 69%; background: #D9A18D; animation-delay: .5s; }
-                .confetti-7 { left: 78%; background: #C86D51; animation-delay: .34s; }
-                .confetti-8 { left: 88%; background: #1E3A34; animation-delay: .16s; }
-                @media (prefers-reduced-motion: reduce) {
-                  .confetti { animation: none; opacity: 0; }
-                }
-              `}</style>
-            </>
-          )}
-
           <div className="relative z-10 flex flex-col items-center">
-            <div className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1E3A34] shadow-md transition-transform ${
-              isComplete ? 'scale-100' : ''
-            }`}>
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1E3A34] shadow-md">
               <HeartHandshake className="w-8 h-8 text-[#C86D51]" />
             </div>
 
@@ -125,7 +98,11 @@ export const ProcessingPage: React.FC = () => {
           <div className="h-1.5 bg-[#E8E5DB] rounded-full overflow-hidden">
             <div
               className="h-full bg-[#C86D51] rounded-full transition-all duration-500"
-              style={{ width: isComplete ? '100%' : `${((stepIndex + 1) / PROCESSING_STEPS.length) * 100}%` }}
+              style={{
+                width: isComplete
+                  ? '100%'
+                  : `${((stepIndex + 1) / PROCESSING_STEPS.length) * 100}%`,
+              }}
             />
           </div>
         </div>
@@ -174,7 +151,7 @@ export const ProcessingPage: React.FC = () => {
         {isComplete && (
           <>
             {/* What FIRO-B measures */}
-            <section className="mt-5">
+            <section className="proc-reveal mt-5">
               <div className="text-center mb-4">
                 <p className="text-[10px] font-mono uppercase tracking-[0.12em] font-bold text-[#C86D51]">
                   What your assessment measures
@@ -208,47 +185,51 @@ export const ProcessingPage: React.FC = () => {
               </div>
             </section>
 
-            {/* CCA 30 locked */}
-            <section className="mt-5 bg-[#F2F0E6] border border-[#E5E2D9] rounded-2xl p-5 sm:p-6">
-              <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-[#1E3A34] flex items-center justify-center shrink-0">
-                  <LockKeyhole className="w-4 h-4 text-[#C86D51]" />
-                </div>
+            <div className="proc-reveal mt-5 p-4 rounded-xl bg-[#FBECE7] border border-[#EBC8BC] text-xs text-[#7D3520] flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-[#C86D51] shrink-0 mt-0.5" />
+              <span>
+                FIRO-B interpersonal metrics remain separate from CCA30 career rankings, and formal clinical reports remain restricted under <strong>SYNTHETIC_PROTOTYPE_ONLY</strong>.
+              </span>
+            </div>
 
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.12em] font-bold text-[#C86D51]">
-                      Career matching
-                    </p>
-                    <span className="px-2 py-0.5 rounded-full bg-white border border-[#DCD9CF] text-[9px] font-bold text-[#5A6E68]">
-                      Coming Soon
-                    </span>
-                  </div>
-
-                  <h3 className="font-editorial text-lg sm:text-xl font-bold text-[#1E3A34] mt-1">
-                    Unlock your Top 5 careers with CCA 30
+            {/* CCA30 Career Assessment CTA */}
+            <section className="proc-reveal mt-5 bg-[#F2F0E6] border border-[#E5E2D9] rounded-2xl p-5 sm:p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.12em] font-bold text-[#C86D51]">
+                    Next Assessment Step
+                  </p>
+                  <h3 className="font-editorial text-lg sm:text-xl font-bold text-[#1E3A34]">
+                    Continue to CCA30 Career Assessment
                   </h3>
-
-                  <p className="text-[11px] sm:text-xs text-[#5A6E68] leading-relaxed mt-1.5 max-w-2xl">
-                    CCA 30 is currently under development. Once available, completing it will add deeper career-matching inputs to your CareerCompass profile.
+                  <p className="text-[11px] sm:text-xs text-[#5A6E68] leading-relaxed max-w-2xl">
+                    Complete the 30-question CCA30 Career Assessment to explore your RIASEC interests, 11 career clusters, reasoning profile, and explainable career directions.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/assessment/custom')}
+                  className="btn-forest shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
+                >
+                  <span>Open CCA30 Career Assessment</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
             </section>
 
             {/* CTA */}
-            <div className="text-center mt-6">
+            <div className="proc-reveal text-center mt-6">
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="btn-terracotta inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold shadow-md group"
+                className="btn-terracotta inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold shadow-md group cursor-pointer"
               >
-                <span>View My FIRO-B Dashboard</span>
+                <span>Open CareerCompass Dashboard</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
 
               <p className="text-[10px] text-[#7A817C] mt-2.5">
-                Your dashboard contains your six FIRO-B interpersonal metrics and profile summary.
+                Your dashboard displays both your CCA30 Career Assessment and FIRO-B results independently.
               </p>
             </div>
           </>

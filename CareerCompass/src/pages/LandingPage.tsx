@@ -72,26 +72,30 @@ export const LandingPage: React.FC = () => {
 
   // GSAP Animations
   useGSAP(() => {
-    const tl = gsap.timeline({ defaults: { ease: 'power4.out', duration: 1 } });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    tl.from('.hero-badge-pill', { y: -30, opacity: 0, duration: 0.8 })
-      .from('.hero-title-main', { y: 60, opacity: 0, duration: 1.1 }, '-=0.5')
-      .from('.hero-description', { y: 35, opacity: 0, duration: 0.9 }, '-=0.7')
-      .from('.hero-buttons-container', { scale: 0.92, opacity: 0, duration: 0.8 }, '-=0.5')
-      .from('.hero-interactive-dashboard', { y: 50, opacity: 0, duration: 1.1 }, '-=0.6')
-      .from('.hero-floating-node', { scale: 0, opacity: 0, stagger: 0.15, duration: 0.8, ease: 'back.out(1.7)' }, '-=0.5')
-      .from('.hero-stat-card', { y: 30, opacity: 0, stagger: 0.1, duration: 0.8 }, '-=0.4');
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.7 } });
+
+    tl.from('.hero-badge-pill', { y: -18, opacity: 0, duration: 0.5, clearProps: 'transform,opacity' })
+      .from('.hero-title-main', { y: 28, opacity: 0, duration: 0.7, clearProps: 'transform,opacity' }, '-=0.35')
+      .from('.hero-description', { y: 20, opacity: 0, duration: 0.6, clearProps: 'transform,opacity' }, '-=0.45')
+      .from('.hero-buttons-container', { scale: 0.96, opacity: 0, duration: 0.5, clearProps: 'transform,opacity' }, '-=0.35')
+      .from('.hero-interactive-dashboard', { y: 28, opacity: 0, duration: 0.75, clearProps: 'transform,opacity' }, '-=0.35')
+      .from('.hero-stat-card', { y: 20, opacity: 0, stagger: 0.08, duration: 0.55, clearProps: 'transform,opacity' }, '-=0.35');
 
     // ScrollTrigger on Pillars
     gsap.from('.pillar-spotlight-item', {
       scrollTrigger: {
         trigger: '.pillars-showcase-grid',
-        start: 'top 85%',
+        start: 'top 86%',
+        once: true,
       },
-      y: 40,
-      duration: 0.8,
-      stagger: 0.1,
-      ease: 'power3.out',
+      y: 28,
+      opacity: 0,
+      duration: 0.6,
+      stagger: 0.08,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity',
     });
   }, { scope: containerRef });
 

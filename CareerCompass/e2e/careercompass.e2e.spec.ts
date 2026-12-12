@@ -35,7 +35,7 @@ async function answerCurrentQuestion(page: Page, qIndex: number) {
     await page.locator('div.space-y-3 > button').first().click();
   } else if (qIndex >= 7 && qIndex <= 12) {
     // 6-activity rating grid: click first choice on rows 0..4, and "Haven't tried" on row 5
-    const gridRows = page.locator('div.p-4.rounded-xl.bg-\\[\\#F9F8F3\\]');
+    const gridRows = page.getByTestId('cca30-rating-row');
     const count = await gridRows.count();
     expect(count).toBe(6);
     for (let r = 0; r < count; r += 1) {
@@ -244,6 +244,14 @@ test.describe('Phase 7.2.1 Live Browser E2E & Mobile Verification', () => {
     await page.goto(firstResultsUrl);
     await expect(page.getByText(/Prototype metadata \(pending expert review\)/i).first()).toBeVisible();
 
+    // 15. Verify Unified Dashboard shows both CCA30 Career Assessment and FIRO-B Assessment independently + Unified History
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'CCA30 Career Assessment' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'FIRO-B Assessment' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Unified Assessment History' })).toBeVisible();
+    await expect(page.getByText(/Coming Soon/i)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /View Full CCA30 Results/i })).toBeVisible();
+
     // 14. Verify persisted results survive logout and re-login, and check Results mobile responsiveness
     await page.evaluate(() => localStorage.removeItem('cc_auth_token'));
     await page.goto('/login');
@@ -287,7 +295,18 @@ test.describe('Phase 7.2.1 Live Browser E2E & Mobile Verification', () => {
       { name: 'desktop-1366', width: 1366, height: 768 },
     ];
 
-    const routesToCheck = ['/', '/login', '/register', '/assessment', '/assessment/custom', '/dashboard'];
+    const routesToCheck = [
+      '/',
+      '/login',
+      '/register',
+      '/how-it-works',
+      '/profile',
+      '/assessment',
+      '/assessment/custom',
+      '/assessment/firo-b',
+      '/dashboard',
+      '/dashboard/recommendations',
+    ];
 
     for (const vp of viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });

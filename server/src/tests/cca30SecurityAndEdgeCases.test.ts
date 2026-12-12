@@ -271,6 +271,38 @@ test('CCA30 API enforces JWT auth, ownership, ObjectId validation, partial selec
       headers: { Authorization: `Bearer ${tokenB}` },
     });
     assert.equal(progCrossB.status, 403);
+
+    // 8. GET /api/cca30/attempts enforces auth (401), lists owner's attempts (scored + in-progress), and isolates Student B
+    const attemptsUnauth = await fetch(`${baseUrl}/api/cca30/attempts`);
+    assert.equal(attemptsUnauth.status, 401);
+
+    const secondAttemptRes = await fetch(`${baseUrl}/api/cca30/attempts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ forceNew: true }),
+    });
+    assert.equal(secondAttemptRes.status, 201);
+
+    const attemptsListA = await fetch(`${baseUrl}/api/cca30/attempts`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.equal(attemptsListA.status, 200);
+    const listAData = (await attemptsListA.json()) as {
+      attempts: Array<{ _id: string; status: string; topThreeCode?: string; topRecommendations?: Array<{ careerId: string }> }>;
+    };
+    assert.equal(listAData.attempts.length, 2);
+    assert.equal(listAData.attempts[0].status, 'in_progress');
+    assert.equal(listAData.attempts[1]._id, attemptId);
+    assert.equal(listAData.attempts[1].status, 'scored');
+    assert.ok(typeof listAData.attempts[1].topThreeCode === 'string' && listAData.attempts[1].topThreeCode.length === 3);
+    assert.ok(Array.isArray(listAData.attempts[1].topRecommendations) && listAData.attempts[1].topRecommendations.length > 0);
+
+    const attemptsListB = await fetch(`${baseUrl}/api/cca30/attempts`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    assert.equal(attemptsListB.status, 200);
+    const listBData = (await attemptsListB.json()) as { attempts: unknown[] };
+    assert.equal(listBData.attempts.length, 0);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await mongoose.disconnect();

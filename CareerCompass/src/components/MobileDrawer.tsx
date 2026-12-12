@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { X, Compass, ArrowRight, CheckCircle2 } from 'lucide-react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { useAssessment } from '../context/AssessmentContext';
+import { getAuthToken } from '../services/authService';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -11,12 +14,29 @@ interface MobileDrawerProps {
 
 export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, navLinks }) => {
   const location = useLocation();
+  const drawerRef = useRef<HTMLDivElement>(null);
   const { personalDetails, academicDetails, isAssessmentComplete } = useAssessment();
+  const showAccount = isAssessmentComplete || Boolean(getAuthToken());
+
+  useGSAP(
+    () => {
+      if (!isOpen) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.from('.mobile-drawer-panel', {
+        x: 40,
+        opacity: 0,
+        duration: 0.25,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: drawerRef, dependencies: [isOpen] }
+  );
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 md:hidden">
+    <div ref={drawerRef} className="fixed inset-0 z-50 md:hidden">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-[#1E3A34]/50 backdrop-blur-sm transition-opacity"
@@ -24,7 +44,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, nav
       />
 
       {/* Drawer Panel */}
-      <div className="fixed inset-y-0 right-0 w-full max-w-xs bg-[#F9F8F3] border-l border-[#E5E2D9] shadow-2xl p-6 flex flex-col justify-between overflow-y-auto animate-fade-in">
+      <div className="mobile-drawer-panel fixed inset-y-0 right-0 w-full max-w-xs bg-[#F9F8F3] border-l border-[#E5E2D9] shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
         <div>
           {/* Header */}
           <div className="flex items-center justify-between pb-6 border-b border-[#E5E2D9]">
@@ -69,7 +89,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose, nav
 
         {/* Footer Actions */}
         <div className="pt-6 border-t border-[#E5E2D9] space-y-3">
-          {isAssessmentComplete ? (
+          {showAccount ? (
             <Link
               to="/dashboard"
               onClick={onClose}

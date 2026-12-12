@@ -159,6 +159,60 @@ router.post('/attempts', requireAuth, startAttemptLimiter, async (req: Authentic
 });
 
 /**
+ * GET /api/cca30/attempts
+ * Returns all historical and in-progress CCA30 attempts for the authenticated student,
+ * ordered most-recent first (no aptitude answer keys exposed).
+ */
+router.get('/attempts', requireAuth, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const studentRef = req.authUser!.email;
+  try {
+    const attempts = await CustomAssessmentAttempt.find({
+      studentRef,
+      assessmentVersion: CCA30_V2_VERSION,
+    })
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    const summaries = attempts.map((a) => {
+      const rawMap = (a.rawResponses || {}) as Record<string, unknown>;
+      const scored = a.results as
+        | {
+            riasec?: { topThreeCode?: string };
+            recommendations?: Array<{
+              careerId: string;
+              careerName: string;
+              confidenceLabel: string;
+            }>;
+          }
+        | null
+        | undefined;
+      return {
+        _id: String(a._id),
+        status: a.status,
+        assessmentVersion: a.assessmentVersion,
+        questionBankVersion: a.questionBankVersion,
+        scoringAlgorithmVersion: a.scoringAlgorithmVersion ?? null,
+        answeredCount: Object.keys(rawMap).length,
+        startedAt: a.startedAt,
+        submittedAt: a.submittedAt,
+        updatedAt: (a as unknown as { updatedAt?: Date }).updatedAt ?? a.startedAt,
+        topThreeCode: scored?.riasec?.topThreeCode ?? null,
+        topRecommendations: (scored?.recommendations ?? []).slice(0, 3).map((r) => ({
+          careerId: r.careerId,
+          careerName: r.careerName,
+          confidenceLabel: r.confidenceLabel,
+        })),
+      };
+    });
+
+    res.json({ attempts: summaries });
+  } catch (error) {
+    console.error('[CCA30 Route] Error listing attempts:', error);
+    res.status(500).json({ error: 'Failed to fetch CCA30 attempt history' });
+  }
+});
+
+/**
  * GET /api/cca30/attempts/latest
  * Returns the latest CCA30_V2 attempt for the authenticated student.
  */

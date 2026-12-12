@@ -51,7 +51,7 @@ export const RecommendationsPage: React.FC = () => {
             <Compass className="w-8 h-8 text-[#C86D51] shrink-0" />
             <div>
               <p className="font-bold text-sm">You are viewing standard baseline career recommendations.</p>
-              <p className="text-xs text-[#A2B5AF]">Complete the 84-question assessment to calculate your exact FIRO-B interpersonal match and personalized rankings.</p>
+              <p className="text-xs text-[#A2B5AF]">Complete the CCA30 Career Assessment or FIRO-B Assessment to explore your personalized insights and career pathways.</p>
             </div>
           </div>
           <Link

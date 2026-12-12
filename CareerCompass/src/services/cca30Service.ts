@@ -174,6 +174,35 @@ export async function startOrResumeCca30Attempt(
   return res.json();
 }
 
+export interface Cca30AttemptSummary {
+  _id: string;
+  status: 'in_progress' | 'submitted' | 'scored';
+  assessmentVersion: string;
+  questionBankVersion: string;
+  scoringAlgorithmVersion?: string | null;
+  answeredCount: number;
+  startedAt: string;
+  submittedAt?: string | null;
+  updatedAt: string;
+  topThreeCode?: string | null;
+  topRecommendations: Array<{
+    careerId: string;
+    careerName: string;
+    confidenceLabel: string;
+  }>;
+}
+
+export async function fetchCca30Attempts(): Promise<Cca30AttemptSummary[]> {
+  if (!getAuthToken()) return [];
+  const res = await fetch('/api/cca30/attempts', {
+    headers: authHeaders(),
+  });
+  if (res.status === 401) throw new Error('AUTH_REQUIRED');
+  if (!res.ok) throw new Error(`Failed to fetch CCA30 history (HTTP ${res.status})`);
+  const data = (await res.json()) as { attempts?: Cca30AttemptSummary[] };
+  return data.attempts ?? [];
+}
+
 export async function fetchLatestCca30Attempt(): Promise<{
   attempt: Cca30AttemptRecord;
   questions: PublicCca30Question[];
@@ -182,7 +211,8 @@ export async function fetchLatestCca30Attempt(): Promise<{
   const res = await fetch('/api/cca30/attempts/latest', {
     headers: authHeaders(),
   });
-  if (res.status === 401 || res.status === 404) return null;
+  if (res.status === 404) return null;
+  if (res.status === 401) throw new Error('AUTH_REQUIRED');
   if (!res.ok) throw new Error(`Failed to fetch latest CCA30 attempt (HTTP ${res.status})`);
   return res.json();
 }

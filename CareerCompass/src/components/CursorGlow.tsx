@@ -5,6 +5,7 @@ export const CursorGlow: React.FC = () => {
   const glowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const el = glowRef.current;
     if (!el) return;
 

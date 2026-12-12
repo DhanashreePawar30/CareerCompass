@@ -198,3 +198,14 @@ h1, h2, h3, .font-serif, .font-editorial {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-float-reverse,
+  .animate-pulse-glow,
+  .animate-marquee,
+  .text-shimmer,
+  .animate-fade-in {
+    animation: none !important;
+  }
+}

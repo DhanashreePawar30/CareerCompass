@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BrainCircuit,
   CheckCircle2,
@@ -11,6 +11,8 @@ import {
   GraduationCap,
   Lock,
 } from 'lucide-react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { useAssessment } from '../context/AssessmentContext';
 import { ProgressBar } from '../components/ProgressBar';
 import { getAuthToken } from '../services/authService';
@@ -24,6 +26,8 @@ import {
   startOrResumeCca30Attempt,
   submitCca30Attempt,
 } from '../services/cca30Service';
+
+gsap.registerPlugin(useGSAP);
 
 const RATING_CHOICES: Array<{ value: RatingValue; label: string }> = [
   { value: 'LIKE_A_LOT', label: 'Like it a lot' },
@@ -78,11 +82,13 @@ function computeResumeStep(
   if (!checkIntakeComplete(savedIntake)) return 0;
   const firstUnanswered = questions.find((q) => !isQuestionAnswered(q, savedResponses[q.questionId]));
   if (firstUnanswered) return firstUnanswered.orderIndex;
-  return questions.length + 1; // All answered -> open review screen
+  return questions.length + 1;
 }
 
 export const CustomQuestionPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const forceNewAttempt = searchParams.get('new') === '1';
   const { academicDetails, completeCustom } = useAssessment();
   const hasToken = Boolean(getAuthToken());
 
@@ -99,20 +105,23 @@ export const CustomQuestionPage: React.FC = () => {
     bestSubjects: ['', ''],
   });
 
-  // step: 0 = profile intake, 1..30 = questions[step-1], 31 = review & submit
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [validationMsg, setValidationMsg] = useState<string | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!hasToken) return;
     let active = true;
 
-    startOrResumeCca30Attempt()
+    startOrResumeCca30Attempt(forceNewAttempt)
       .then(({ attempt, questions: qs }) => {
         if (!active) return;
+        if (forceNewAttempt) {
+          navigate('/assessment/custom', { replace: true });
+        }
         if (attempt.status === 'scored') {
           navigate(`/assessment/cca30-results/${attempt._id}`, { replace: true });
           return;
@@ -142,7 +151,26 @@ export const CustomQuestionPage: React.FC = () => {
       active = false;
       window.clearTimeout(saveTimer.current);
     };
-  }, [hasToken, navigate]);
+  }, [hasToken, forceNewAttempt, navigate]);
+
+  useGSAP(
+    () => {
+      if (loading || authRequired || error) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.fromTo(
+        '.cca30-step-card',
+        { y: 12, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.28,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+    },
+    { scope: stageRef, dependencies: [step, loading, authRequired, error] }
+  );
 
   const scheduleSave = (nextResponses: Record<string, Cca30ResponseItem>, nextIntake = intake) => {
     if (!attemptId) return;
@@ -254,7 +282,7 @@ export const CustomQuestionPage: React.FC = () => {
           <Lock className="w-6 h-6 text-[#C86D51]" />
         </div>
         <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1E3A34]">
-          Sign In Required for CCA30 v2
+          Sign In Required for CCA30 Career Assessment
         </h2>
         <p className="text-sm text-[#5A6E68]">
           Your assessment responses and career exploration results are private to your account. Please sign in or create an account to begin or resume.
@@ -275,7 +303,7 @@ export const CustomQuestionPage: React.FC = () => {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-[#1E3A34]">
         <Loader2 className="w-8 h-8 animate-spin text-[#C86D51]" />
-        <p className="text-sm font-semibold">Loading CareerCompass CCA30 v2 Assessment...</p>
+        <p className="text-sm font-semibold">Loading CCA30 Career Assessment...</p>
       </div>
     );
   }
@@ -284,9 +312,13 @@ export const CustomQuestionPage: React.FC = () => {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
         <AlertCircle className="w-10 h-10 text-[#C86D51] mx-auto" />
-        <h2 className="font-editorial text-2xl font-bold text-[#1E3A34]">Could not load CCA30 v2</h2>
+        <h2 className="font-editorial text-2xl font-bold text-[#1E3A34]">Could not load CCA30 Career Assessment</h2>
         <p className="text-sm text-[#5A6E68]">{error}</p>
-        <button onClick={() => navigate('/assessment')} className="btn-terracotta px-5 py-2.5 rounded-xl text-sm font-semibold">
+        <button
+          type="button"
+          onClick={() => navigate('/assessment')}
+          className="btn-terracotta px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
+        >
           Back to Assessment Hub
         </button>
       </div>
@@ -294,7 +326,7 @@ export const CustomQuestionPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <div ref={stageRef} className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
       {/* Header */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -304,7 +336,7 @@ export const CustomQuestionPage: React.FC = () => {
             </span>
             <div>
               <h1 className="font-editorial font-bold text-[#1E3A34] text-lg sm:text-xl leading-tight">
-                CareerCompass Assessment (CCA30 v2)
+                CCA30 Career Assessment
               </h1>
               <p className="text-xs text-[#5A6E68]">
                 {saving ? 'Saving progress...' : `${answeredCount} of ${questions.length} questions answered`}
@@ -322,7 +354,7 @@ export const CustomQuestionPage: React.FC = () => {
         <ProgressBar
           current={step === 0 ? 0 : Math.min(step, questions.length)}
           total={questions.length}
-          label="CCA30 v2 Progress"
+          label="CCA30 Career Assessment Progress"
         />
       </div>
 
@@ -342,7 +374,7 @@ export const CustomQuestionPage: React.FC = () => {
 
       {/* Step 0: Profile Intake */}
       {step === 0 && (
-        <div className="editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
+        <div className="cca30-step-card editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E5E2D9] pb-4">
             <GraduationCap className="w-6 h-6 text-[#C86D51]" />
             <div>
@@ -366,7 +398,7 @@ export const CustomQuestionPage: React.FC = () => {
               <select
                 value={intake.educationStage}
                 onChange={(e) => setIntake({ ...intake, educationStage: e.target.value as EducationStage })}
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34]"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34] focus:outline-none focus:border-[#C86D51]"
               >
                 {EDUCATION_STAGE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -383,7 +415,7 @@ export const CustomQuestionPage: React.FC = () => {
                 value={intake.streamOrMainSubjects}
                 onChange={(e) => setIntake({ ...intake, streamOrMainSubjects: e.target.value })}
                 placeholder="e.g. Science (PCM), Commerce, Humanities, Computer Science"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34]"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34] focus:outline-none focus:border-[#C86D51]"
               />
             </div>
 
@@ -397,7 +429,7 @@ export const CustomQuestionPage: React.FC = () => {
                   value={intake.bestSubjects[0]}
                   onChange={(e) => setIntake({ ...intake, bestSubjects: [e.target.value, intake.bestSubjects[1]] })}
                   placeholder="e.g. Mathematics"
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34]"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34] focus:outline-none focus:border-[#C86D51]"
                 />
               </div>
               <div>
@@ -409,7 +441,7 @@ export const CustomQuestionPage: React.FC = () => {
                   value={intake.bestSubjects[1]}
                   onChange={(e) => setIntake({ ...intake, bestSubjects: [intake.bestSubjects[0], e.target.value] })}
                   placeholder="e.g. Physics"
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34]"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-sm text-[#1E3A34] focus:outline-none focus:border-[#C86D51]"
                 />
               </div>
             </div>
@@ -419,7 +451,7 @@ export const CustomQuestionPage: React.FC = () => {
 
       {/* Steps 1..30: Questions */}
       {currentQuestion && (
-        <div className="editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
+        <div className="cca30-step-card editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-mono font-bold text-[#C86D51]">
               <span>QUESTION {currentQuestion.orderIndex} OF {questions.length}</span>
@@ -452,7 +484,7 @@ export const CustomQuestionPage: React.FC = () => {
                         selectedOptionId: opt.optionId,
                       })
                     }
-                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer active:scale-[0.99] ${
                       isSelected
                         ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34] shadow-sm'
                         : 'bg-[#F9F8F3] text-[#1E3A34] border-[#E5E2D9] hover:bg-[#F2F0E6]'
@@ -476,6 +508,7 @@ export const CustomQuestionPage: React.FC = () => {
                 return (
                   <div
                     key={act.activityId}
+                    data-testid="cca30-rating-row"
                     className="p-4 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] space-y-3"
                   >
                     <p className="text-sm font-semibold text-[#1E3A34]">{act.text}</p>
@@ -493,7 +526,7 @@ export const CustomQuestionPage: React.FC = () => {
                                 ratings: { ...currentRatings, [act.activityId]: choice.value },
                               })
                             }
-                            className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                            className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${
                               active
                                 ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34]'
                                 : 'bg-white text-[#1E3A34] border-[#E5E2D9] hover:bg-[#F2F0E6]'
@@ -510,7 +543,7 @@ export const CustomQuestionPage: React.FC = () => {
             </div>
           )}
 
-          {/* Format 3: Select Exactly Two (persists even 1-of-2 partial selection!) */}
+          {/* Format 3: Select Exactly Two */}
           {currentQuestion.format === 'select_two' && (
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-[#C86D51]">
@@ -549,7 +582,7 @@ export const CustomQuestionPage: React.FC = () => {
                         });
                       }
                     }}
-                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer active:scale-[0.99] ${
                       isSelected
                         ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34]'
                         : 'bg-[#F9F8F3] text-[#1E3A34] border-[#E5E2D9] hover:bg-[#F2F0E6]'
@@ -612,7 +645,7 @@ export const CustomQuestionPage: React.FC = () => {
                         });
                       }
                     }}
-                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    className={`w-full p-4 rounded-xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer active:scale-[0.99] ${
                       isSelected
                         ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34]'
                         : 'bg-[#F9F8F3] text-[#1E3A34] border-[#E5E2D9] hover:bg-[#F2F0E6]'
@@ -630,11 +663,13 @@ export const CustomQuestionPage: React.FC = () => {
 
       {/* Step 31: Review & Submit */}
       {step === questions.length + 1 && (
-        <div className="editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
+        <div className="cca30-step-card editorial-card p-6 sm:p-10 bg-white border border-[#E5E2D9] space-y-6">
           <div className="flex items-center gap-3 border-b border-[#E5E2D9] pb-4">
             <ClipboardCheck className="w-6 h-6 text-[#C86D51]" />
             <div>
-              <h2 className="font-editorial text-2xl font-bold text-[#1E3A34]">Review & Submit CCA30 v2</h2>
+              <h2 className="font-editorial text-2xl font-bold text-[#1E3A34]">
+                Review &amp; Submit CCA30 Career Assessment
+              </h2>
               <p className="text-xs text-[#5A6E68]">
                 {answeredCount} of {questions.length} questions completed. Click any question below to review.
               </p>
@@ -649,9 +684,9 @@ export const CustomQuestionPage: React.FC = () => {
                   key={q.questionId}
                   type="button"
                   onClick={() => setStep(q.orderIndex)}
-                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer ${
+                  className={`py-2 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
                     done
-                      ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34]'
+                      ? 'bg-[#1E3A34] text-[#F9F8F3] border-[#1E3A34] hover:bg-[#C86D51] hover:border-[#C86D51]'
                       : 'bg-[#FBECE7] text-[#9E452B] border-[#EBC8BC]'
                   }`}
                 >
@@ -662,7 +697,7 @@ export const CustomQuestionPage: React.FC = () => {
           </div>
 
           <div className="p-4 rounded-xl bg-[#F9F8F3] border border-[#E5E2D9] text-xs text-[#5A6E68]">
-            CCA30 v2 is a career-exploration screening tool. Results highlight interests, exposure, reasoning areas, and paths to explore—not a guaranteed career match.
+            The CCA30 Career Assessment is a career-exploration screening tool. Results highlight interests, exposure, reasoning areas, and paths to explore—not a guaranteed career match.
           </div>
         </div>
       )}
@@ -673,7 +708,7 @@ export const CustomQuestionPage: React.FC = () => {
           type="button"
           onClick={handlePrevious}
           disabled={step === 0}
-          className="px-4 py-2.5 rounded-xl border border-[#E5E2D9] bg-white text-[#1E3A34] text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+          className="px-4 py-2.5 rounded-xl border border-[#E5E2D9] bg-white text-[#1E3A34] text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer hover:bg-[#F2F0E6] transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Previous</span>
@@ -685,7 +720,7 @@ export const CustomQuestionPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStep(questions.length + 1)}
-                className="px-4 py-2.5 rounded-xl border border-[#1E3A34] text-[#1E3A34] text-sm font-semibold cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-[#1E3A34] text-[#1E3A34] text-sm font-semibold cursor-pointer hover:bg-[#EBF2F0] transition-colors"
               >
                 Review All
               </button>
